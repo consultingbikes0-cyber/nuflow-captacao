@@ -65,22 +65,41 @@ export default function Step4({ data, onChange }) {
   const inputRefs = useRef({});
   const globalRef = useRef();
   const photos = data.photos || [];
+  // Os 6 primeiros lugares da lista correspondem aos cartões do guia. Um cartão ainda sem foto
+  // fica como "null" na lista; por isso a contagem e o envio consideram só as fotos de verdade.
+  const totalFotos = photos.filter(Boolean).length;
+
+  // Tira os lugares vazios do fim da lista
+  const semVaziosNoFim = (lista) => {
+    const out = lista.slice(0, 12);
+    while (out.length && !out[out.length - 1]) out.pop();
+    return out;
+  };
 
   const handleFiles = (e, slotIndex) => {
-    const files = Array.from(e.target.files);
+    const files = Array.from(e.target.files || []).filter(Boolean);
     if (!files.length) return;
+    // Cópia sem "buracos": cartão pulado vira null (antes virava undefined e quebrava o envio)
+    const updated = Array.from(photos, f => f || null);
     if (slotIndex !== undefined) {
-      const updated = [...photos];
+      while (updated.length < slotIndex) updated.push(null);
       files.forEach((file, i) => { updated[slotIndex + i] = file; });
-      onChange({ ...data, photos: updated.slice(0, 12) });
     } else {
-      onChange({ ...data, photos: [...photos, ...files].slice(0, 12) });
+      // "Adicionar fotos": preenche primeiro os cartões vazios, depois acrescenta no fim
+      files.forEach(file => {
+        const vazio = updated.findIndex(f => !f);
+        if (vazio >= 0) updated[vazio] = file; else updated.push(file);
+      });
     }
+    onChange({ ...data, photos: semVaziosNoFim(updated) });
     e.target.value = '';
   };
 
   const removePhoto = (index) => {
-    onChange({ ...data, photos: photos.filter((_, i) => i !== index) });
+    // Esvazia só aquele cartão, sem empurrar as outras fotos para o cartão errado
+    const updated = Array.from(photos, f => f || null);
+    updated[index] = null;
+    onChange({ ...data, photos: semVaziosNoFim(updated) });
   };
 
   const getRef = (id) => {
@@ -159,17 +178,17 @@ export default function Step4({ data, onChange }) {
         <input ref={globalRef} type="file" accept="image/*" multiple onChange={(e) => handleFiles(e)} style={{ display: 'none' }} />
         <button type="button" className="upload-btn" onClick={() => globalRef.current.click()}>
           <ImagePlus size={18} />
-          {photos.length === 0 ? 'Adicionar fotos' : `Adicionar mais (${photos.length} foto${photos.length > 1 ? 's' : ''})`}
+          {totalFotos === 0 ? 'Adicionar fotos' : `Adicionar mais (${totalFotos} foto${totalFotos > 1 ? 's' : ''})`}
         </button>
         <p className="upload-hint">Toque para abrir galeria ou câmera</p>
       </div>
 
       <div className="photo-progress">
         <div className="photo-progress-bar">
-          <div className="photo-progress-fill" style={{ width: `${Math.min((photos.length / 5) * 100, 100)}%` }} />
+          <div className="photo-progress-fill" style={{ width: `${Math.min((totalFotos / 5) * 100, 100)}%` }} />
         </div>
-        <span className={photos.length >= 5 ? 'progress-ok' : 'progress-warn'}>
-          {photos.length >= 5 ? `✓ ${photos.length} fotos — ótimo!` : `${photos.length}/5 fotos mínimas`}
+        <span className={totalFotos >= 5 ? 'progress-ok' : 'progress-warn'}>
+          {totalFotos >= 5 ? `✓ ${totalFotos} fotos — ótimo!` : `${totalFotos}/5 fotos mínimas`}
         </span>
       </div>
     </div>

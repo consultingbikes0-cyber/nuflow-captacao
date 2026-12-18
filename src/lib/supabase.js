@@ -5,7 +5,9 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Upload a single photo to Supabase Storage
 export async function uploadPhoto(file, submissionId, index) {
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  // Algumas fotos chegam sem nome (ex.: tiradas direto pela câmera em certos celulares)
+  const nome = (file && file.name) || '';
+  const ext = ((nome.includes('.') ? nome.split('.').pop() : '') || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
   const safeId = submissionId
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

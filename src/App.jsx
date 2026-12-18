@@ -60,7 +60,7 @@ function validate(step, data) {
   if (step === 0) return data.nome && data.whatsapp && (data.cidade && data.estado);
   if (step === 1) return data.marca && data.modelo && data.ano && data.tipo && data.tamanho && data.precoPedido;
   if (step === 2) return data.suspensao && data.freios && data.relacao;
-  if (step === 3) return (data.photos || []).length >= 5;
+  if (step === 3) return (data.photos || []).filter(Boolean).length >= 5; // só fotos de verdade (cartão vazio não conta)
   return true;
 }
 
@@ -143,14 +143,15 @@ export default function App() {
       return;
     }
     // Validate photos with AI before submitting
-    const photosOk = await validatePhotos(formData.photos || []);
+    // Só as fotos de verdade: cartões do guia que ficaram vazios não entram
+    const photos = (formData.photos || []).filter(Boolean);
+    const photosOk = await validatePhotos(photos);
     if (!photosOk) return;
 
     setLoading(true);
     setError('');
     try {
       const submissionId = `${Date.now()}_${(formData.nome || 'bike').replace(/\s+/g, '_')}`;
-      const photos = formData.photos || [];
       const photoUrls = await Promise.all(
         photos.map((file, i) => uploadPhoto(file, submissionId, i))
       );
